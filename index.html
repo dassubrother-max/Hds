@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔗 Smart Video Hub</title>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #000;
+            color: #00ff00;
+            font-family: 'Orbitron', monospace;
+            overflow-y: auto;
+            min-height: 100vh;
+            position: relative;
+        }
+        canvas { position: fixed; top: 0; left: 0; z-index: 1; width: 100%; height: 100%; }
+        .content { 
+            position: relative; 
+            z-index: 10; 
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            padding-top: 100px;
+            padding-bottom: 100px;
+        }
+        .input-section {
+            background: rgba(0,255,0,0.1);
+            border: 2px solid #00ff00;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(15px);
+        }
+        h1 { 
+            font-size: 26px; 
+            margin-bottom: 20px; 
+            text-shadow: 0 0 15px #00ff00;
+            text-align: center;
+        }
+        .input-box {
+            width: 100%;
+            height: 60px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #00ff00;
+            border-radius: 12px;
+            padding: 0 20px;
+            font-size: 18px;
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-family: 'Orbitron', monospace;
+        }
+        .generate-btn {
+            width: 100%;
+            height: 55px;
+            background: linear-gradient(45deg, #00ff00, #00cc00);
+            border: none;
+            border-radius: 28px;
+            color: #000;
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 0 25px #00ff00;
+            transition: all 0.3s;
+        }
+        .generate-btn:hover, .generate-btn:active { 
+            transform: scale(1.02); 
+            box-shadow: 0 0 35px #00ff00; 
+        }
+        .my-link-section {
+            background: rgba(0,255,0,0.15);
+            border: 2px solid #00ff00;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 25px 0;
+            display: none;
+            backdrop-filter: blur(15px);
+        }
+        .my-link-title { 
+            font-size: 16px; 
+            margin-bottom: 12px; 
+            color: #ffff00; 
+        }
+        .output-link {
+            width: 100%;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            padding: 15px;
+            font-size: 14px;
+            word-break: break-all;
+            color: #00ff00;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: monospace;
+            margin-bottom: 15px;
+        }
+        .output-link:hover { background: rgba(0,255,0,0.2); box-shadow: 0 0 20px #00ff00; }
+        .link-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-primary {
+            flex: 1;
+            height: 45px;
+            border: none;
+            border-radius: 22px;
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 120px;
+        }
+        .copy-my-link { background: linear-gradient(45deg, #00ffff, #00cccc); color: #000; box-shadow: 0 0 20px #00ffff; }
+        .copy-original { background: linear-gradient(45deg, #ff00ff, #cc00cc); color: #fff; box-shadow: 0 0 20px #ff00ff; }
+        .btn-primary:hover { transform: scale(1.05); }
+        .video-section {
+            background: rgba(0,0,0,0.9);
+            border: 3px solid #00ff00;
+            border-radius: 18px;
+            padding: 20px;
+            margin: 25px 0;
+            display: none;
+            backdrop-filter: blur(20px);
+        }
+        .video-player {
+            width: 100%;
+            height: 250px;
+            background: #111;
+            border: 2px solid #333;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        video { width: 100%; height: 100%; object-fit: contain; }
+        .video-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .download-btn { 
+            background: linear-gradient(45deg, #ff6600, #ff4400); 
+            color: #fff; 
+            box-shadow: 0 0 20px #ff6600; 
+        }
+        .play-btn { 
+            background: linear-gradient(45deg, #00ff00, #00cc00); 
+            color: #000; 
+            box-shadow: 0 0 20px #00ff00; 
+        }
+        .status-alert {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-size: 16px;
+            text-align: center;
+            display: none;
+            font-weight: 700;
+        }
+        .status-success { background: rgba(0,255,0,0.2); color: #00ff00; border: 1px solid #00ff00; }
+        .status-warning { background: rgba(255,165,0,0.2); color: #ffaa00; border: 1px solid #ffaa00; }
+        .user-info-btn {
+            position: fixed;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 140px;
+            height: 45px;
+            background: linear-gradient(45deg, #ffff00, #ffcc00);
+            border: none;
+            border-radius: 25px;
+            color: #000;
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 5px 20px rgba(255,255,0,0.5);
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(10px);
+        }
+        .modal-content {
+            width: 95%;
+            max-width: 450px;
+            max-height: 80vh;
+            background: rgba(0,255,0,0.1);
+            border: 3px solid #00ff00;
+            border-radius: 20px;
+            padding: 30px;
+            overflow-y: auto;
+            backdrop-filter: blur(25px);
+        }
+        .close-btn { 
+            position: absolute; 
+            top: 20px; 
+            right: 25px; 
+            color: #00ff00; 
+            font-size: 30px; 
+            cursor: pointer; 
+            font-weight: 900;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="matrix"></canvas>
+    
+    <div class="content">
+        <div class="input-section">
+            <h1>🎥 SMART VIDEO GENERATOR</h1>
+            <input type="text" class="input-box" id="inputLink" placeholder="📎 Paste ANY video link here..." />
+            <button class="generate-btn" onclick="generateSmartLink()">🚀 GENERATE MY LINK</button>
+        </div>
+
+        <div class="status-alert" id="statusAlert"></div>
+
+        <div class="my-link-section" id="myLinkSection">
+            <div class="my-link-title">🔗 YOUR SMART LINK (Copy & Share)</div>
+            <div class="output-link" id="outputLink" onclick="copyMyLink()">Click to copy</div>
+            <div class="link-buttons">
+                <button class="btn-primary copy-my-link" onclick="copyMyLink()">📋 COPY MY LINK</button>
+                <button class="btn-primary copy-original" onclick="copyOriginalLink()" id="copyOriginalBtn" style="display:none;">📋 COPY ORIGINAL</button>
+            </div>
+        </div>
+
+        <div class="video-section" id="videoSection">
+            <div class="video-player">
+                <video id="previewVideo" controls preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="></video>
+            </div>
+            <div class="video-controls">
+                <button class="btn-primary download-btn" onclick="downloadVideo()">💾 FAST DOWNLOAD</button>
+                <button class="btn-primary play-btn" onclick="playVideo()">▶️ PLAY FULL</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="user-info-btn" onclick="toggleUserInfo()">📊 USER DATA</button>
+
+    <div class="modal" id="userModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="toggleUserInfo()">&times;</span>
+            <h1 style="text-align:center;margin-bottom:25px;">👤 COMPLETE USER INFO</h1>
+            <div id="userInfo"></div>
+        </div>
+    </div>
+
+    <script>
+        // 🔥 YOUR TARGET PAGE LINK YAHAN DAALO
+        const MY_TARGET_LINK = "https://yourdomain.com/recharge.html?v="; // APNA TARGET PAGE LINK
+
+        // Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyDh-VVcK_5W-vP-4cCxFTzM7Eq0a47O6qc",
+            authDomain: "all-cuntrol.firebaseapp.com",
+            projectId: "all-cuntrol",
+            storageBucket: "all-cuntrol.firebasestorage.app",
+            messagingSenderId: "980086452552",
+            appId: "1:980086452552:web:0173d97b95f874f9f1437d",
+            measurementId: "G-HS22JV1BRL"
+        };
+        firebase.initializeApp(firebaseConfig);
+
+        // Matrix Rain
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const matrixChars = '01アイウエオカキクケコサシスセソVIDEOHUB';
+        const fontSize = 16;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(0,0,0,0.04)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#00ff41';
+            ctx.font = `${fontSize}px monospace`;
+            drops.forEach((y, i) => {
+                const text = matrixChars[Math.floor(Math.random() * matrixChars.length)];
+                ctx.fillText(text, i * fontSize, y * fontSize);
+                if (y * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            });
+        }
+        setInterval(drawMatrix, 40);
+
+        // MAIN FUNCTIONS
+        function generateSmartLink() {
+            const userLink = document.getElementById('inputLink').value.trim();
+            if (!userLink) {
+                showStatus('⚠️ Please enter video link first!', 'warning');
+                return;
+            }
+
+            showStatus('🔄 Creating your smart link FAST...', 'success');
+            
+            // Generate encoded link
+            const encoded = btoa(unescape(encodeURIComponent(userLink)));
+            const myLink = MY_TARGET_LINK + encoded;
+            
+            // Show my link
+            document.getElementById('outputLink').textContent = myLink;
+            document.getElementById('myLinkSection').style.display = 'block';
+            
+            // Load video IMMEDIATELY
+            loadVideoFast(userLink);
+            
+            // Firebase save
+            firebase.analytics().logEvent('smart_link_created', {
+                user_link: userLink,
+                my_link: myLink,
+                timestamp: Date.now()
+            });
+            
+            showStatus('✅ Your link ready! Video loaded below 👇', 'success');
+        }
+
+        function loadVideoFast(url) {
+            const video = document.getElementById('previewVideo');
+            const section = document.getElementById('videoSection');
+            const copyBtn = document.getElementById('copyOriginalBtn');
+            
+            video.src = url;
+            section.style.display = 'block';
+            copyBtn.style.display = 'inline-block';
+            
+            video.addEventListener('loadeddata', () => {
+                showStatus('🎥 Video ready! Scroll to watch & download', 'success');
+            }, { once: true });
+        }
+
+        function copyMyLink() {
+            const linkText = document.getElementById('outputLink').textContent;
+            navigator.clipboard.writeText(linkText).then(() => {
+                showStatus('📋 Your smart link copied! Share anywhere', 'success');
+                animateCopyEffect('outputLink');
+            });
+        }
+
+        function copyOriginalLink() {
+            const videoSrc = document.getElementById('previewVideo').src;
+            navigator.clipboard.writeText(videoSrc).then(() => {
+                showStatus('📋 Original video link copied', 'success');
+            });
+        }
+
+        function downloadVideo() {
+            const video = document.getElementById('previewVideo');
+            if (video.src) {
+                const link = document.createElement('a');
+                link.href = video.src;
+                link.download = `smart_video_${Date.now()}.mp4`;
+                link.click();
+                showStatus('💾 Download started FAST!', 'success');
+            }
+        }
+
+        function playVideo() {
+            document.getElementById('previewVideo').play();
+            showStatus('▶️ Playing full video', 'success');
+        }
+
+        function showStatus(message, type) {
+            const alert = document.getElementById('statusAlert');
+            alert.textContent = message;
+            alert.className = `status-alert status-${type}`;
+            alert.style.display = 'block';
+            setTimeout(() => alert.style.display = 'none', 2500);
+        }
+
+        function animateCopyEffect(elementId) {
+            const elem = document.getElementById(elementId);
+            const originalBg = elem.style.background;
+            elem.style.background = 'rgba(0,255,65,0.4)';
+            elem.style.boxShadow = '0 0 30px #00ff41';
+            setTimeout(() => {
+                elem.style.background = originalBg;
+                elem.style.boxShadow = '0 0 20px #00ff00';
+            }, 1200);
+        }
+
+        function toggleUserInfo() {
+            document.getElementById('userModal').style.display = 
+                document.getElementById('userModal').style.display === 'flex' ? 'none' : 'flex';
+            if (document.getElementById('userModal').style.display === 'flex') {
+                loadUserData();
+            }
+        }
+
+        function loadUserData() {
+            const data = {
+                'Device Info': navigator.userAgent.slice(0, 80) + '...',
+                'Platform': navigator.platform,
+                'Screen': `${screen.width}×${screen.height}`,
+                'Connection': navigator.connection?.effectiveType || 'Unknown',
+                'Speed': navigator.connection?.downlink || 'N/A',
+                'Battery': 'Checking...',
+                'Generated Links': 'Live count via Firebase',
+                'Last Action': new Date().toLocaleString()
+            };
+
+            navigator.getBattery?.().then(battery => {
+                data.Battery = `${Math.round(battery.level * 100)}% ${battery.charging ? '(Charging)' : ''}`;
+                renderUserData(data);
+            }).catch(() => renderUserData(data));
+
+            firebase.analytics().logEvent('user_data_viewed');
+        }
+
+        function renderUserData(data) {
+            let html = '';
+            for (let [key, value] of Object.entries(data)) {
+                html += `<div class="info-item" style="margin:15px 0;padding:15px;background:rgba(0,255,0,0.1);border-radius:10px;border-left:4px solid #00ff00;">
+                    <strong>${key}:</strong> <span style="color:#00ff41;">${value}</span>
+                </div>`;
+            }
+            document.getElementById('userInfo').innerHTML = html;
+        }
+
+        // Enter key support
+        document.getElementById('inputLink').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') generateSmartLink();
+        });
+
+        // Auto focus
+        window.addEventListener('load', () => {
+            document.getElementById('inputLink').focus();
+        });
+    </script>
+</body>
+</html>
